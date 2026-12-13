@@ -6,6 +6,11 @@ extends:
 
 pre-commit:
   jobs:
+    # No baseline, exclusions or inline ignores; check functions and modules.
+    - name: complexipy
+      glob: ["*.py", "*.pyi", pyproject.toml, uv.lock, .mise.toml]
+      run: mise run --no-deps lint:complexipy
+
     # All ty rules are errors; lint:ty checks every tracked Python file.
     - name: ty
       glob: ["*.py", "*.pyi", pyproject.toml, uv.lock, .mise.toml]

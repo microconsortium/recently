@@ -21,6 +21,34 @@ dev = [
 requires = ["uv_build>=0.13.15"]
 build-backend = "uv_build"
 
+[tool.complexipy]
+paths = ["."]
+max-complexity-allowed = 5
+exclude = []
+snapshot-create = false
+snapshot-ignore = true
+quiet = false
+ignore-complexity = false
+failed = false
+color = "no"
+sort = "desc"
+select = ["complexity", "readability"]
+ignore = []
+output-format = []
+check-script = true
+no-ignore = true
+report-ignored = true
+force-exclude = true
+cache-dir = ".cache/complexipy"
+
+[tool.complexipy.lsp]
+inlay-hints = "always"
+per-line-hints = true
+diagnostics = true
+diagnostic-range = "function"
+hover = "function"
+workspace-diagnostics = true
+
 [tool.ruff]
 line-length = 80
 indent-width = 4
