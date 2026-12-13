@@ -1,0 +1,278 @@
+# Contributing to Recently
+
+## Change requests
+
+Every change goes to the default branch through a change request: a merge
+request or a pull request, whichever the git host calls it. CI must pass and
+reviewers must resolve every thread before the merge.
+A new pull request starts with the rules of `.github/pull_request_template.md`;
+`gh` of mise works with pull requests from the shell.
+
+## Commit messages
+
+[Conventional Commits](https://www.conventionalcommits.org/), lowercase types:
+
+```text
+type(optional scope): description
+```
+
+- **Types**: `feat` · `fix` · `refactor` · `perf` · `style` · `test` · `docs` ·
+  `build` · `ops` · `chore`
+- **Subject line**: at most 70 characters
+- **Description**: in English, in the imperative mood ("add", not "added"),
+  starting with a lowercase letter, no trailing dot
+- **Scope**: optional context in parentheses, lowercase Latin letters and digits
+- **Breaking changes**: `!` before the colon, `BREAKING CHANGE:` in the footer
+- **Attribution**: no `Co-Authored-By` trailers and no Claude attribution
+
+The `commit-msg` hook checks these rules with commitlint, by
+`.config/commitlint/kit.mjs` and `.commitlintrc.mjs`, the spelling with
+typos and the style with Vale.
+
+## Setup
+
+[mise](https://mise.jdx.dev) pins the base tools in
+`.config/mise/conf.d/kit.toml`, which comes from the template, and installs
+them only from `.config/mise/mise.lock`. Project tools and tasks go to
+`.mise.toml`. In a new project, and after a change to either config, `mise lock`
+writes the locks. `mise install` installs the tools, the packages of
+`package.json` and the git hooks; its first run writes `bun.lock`. Commit
+`.config/mise/mise.lock`, `.config/mise/locks/`, `bun.lock` and, when `.mise.toml`
+adds tools or skills, `mise.lock`, and `.mise/locks/` for its PyPI and npm
+tools:
+
+```bash
+mise lock  # in a new project or after a change to a mise config
+mise install
+```
+
+`mise lock` also locks Copier and its Python dependencies in
+`.config/mise/locks/`. Copier runs on its own Python of mise, outside the
+shell. `mise lock` can write that graph only once this Python is installed:
+when it says the graph is unavailable, run `mise install` and `mise lock`
+again.
+
+`mise doctor project` checks the setup: the tools, the packages, the Vale
+styles and the git hooks. A check that fails names the command that fixes it.
+
+To put the installed tools on `PATH`, follow
+[Activate mise in your shell](https://mise.jdx.dev/shell-setup.html) and check
+with `mise doctor`. Without activation, run tools via `mise run` or
+`mise x --`. `mise completion <shell> --install` adds tab completion for
+commands, flags, tools and tasks.
+
+Your own settings of mise go to `mise.local.toml`. git ignores every local
+config of mise, `*.local.toml`, such as `.config/mise/config.local.toml`.
+
+`mise lsp` is a language server for the mise configs and no other TOML file.
+An editor that runs it for TOML marks unknown keys, wrong values, unknown tasks
+and cycles as you type, and completes keys and tool names. Leave the format to
+tombi: `mise lsp` formats in the style of `mise fmt`, which differs from tombi
+and reorders keys.
+
+mise installs tools only through the backends in `enable_backends` of
+`kit.toml`. A project that needs another backend, such as `npm`, sets the
+whole list in `[settings]` of `.mise.toml`: its list replaces the base one.
+
+mise checks every download against the checksum in the lock. When the release
+of a tool, such as uv or rumdl, has attestations, mise checks them on every
+download too: `locked_verify_provenance` in `kit.toml`. Without it, mise
+trusts a lock entry that records them, and an edited lock could swap the tool.
+A tool without attestations has only its checksum: in a lock diff, check where
+its URL points.
+
+`mise run` and `mise x` install the packages and the Vale styles again when
+`package.json`, `bun.lock`, `.vale.ini` or `kit.toml` change: the `[deps]`
+providers `packages` and `vale` of `kit.toml`, which `mise deps --list`
+shows. They run in CI too; a job that needs neither passes `--no-deps`. A
+failed `vale sync` stops nothing, and the next mise command tries again.
+
+A tool of the `packslip:` backend can bring agent skills; every other skill
+has its entry in `[skills]` of `.mise.toml`. `mise skills add <URL>` adds a
+skill from GitHub: it fetches the skill, writes the entry and locks it. An own
+skill lives in `.agents/skills/<name>`, the dir of the open standard, with the
+entry `source = "path:.agents/skills/<name>"`. `lint:skills` fails on an own
+skill without its entry, on an entry with another path and on `[skills]` in
+another config. Read a skill before you declare it: agents act on its
+instructions.
+
+`mise install` links the skills into each dir of `skills.dirs`:
+`.agents/skills` and `.claude/skills`, which Claude Code reads. The links hold
+absolute paths and stay local: git ignores them, never commit them. After a
+move of the project, `mise skills sync` links them again. A file of one agent
+goes to git only when no open standard covers it.
+
+`mise lock` pins a
+declared skill from GitHub to a commit in `mise.lock`; when it says that the
+lockfile cannot record skills, run `mise lock --upgrade` once. The new format
+locks every dependency of a PyPI tool, and only a wheel can be locked: a tool
+released only as source no longer installs. A skill with `ref` follows its
+branch or tag; with `version`, such as `"latest"` or `"2"`, it follows the
+GitHub releases. `mise outdated` lists the skills an upgrade would move, and
+`mise skills upgrade` moves them, by default to a release or commit that is a
+day old; commit `mise.lock` after it.
+
+`mise audit --no-global` checks the tools of the configs here, without your
+global ones, against the known vulnerabilities in OSV.dev. It needs the
+network and fails on any advisory, also one that no version fixes yet.
+
+The `pre-commit` hook checks the mise locks and configs, rejected update hunks
+and conflict markers. It runs the checks below on the Markdown, the YAML and the agent files
+of a commit and fixes only typos with one correction. Project jobs go to
+`.lefthook.yml`; local hook overrides go to `.lefthook-local.yml`. The jobs of
+`pre-commit` run at once, so a job that runs mise passes `--no-deps`: two
+`vale sync` at once break each other.
+
+## Lint
+
+`lint` checks the tracked files, `fmt` fixes what the tools can fix by
+themselves:
+
+```bash
+mise run lint
+mise run fmt
+```
+
+Each tool has its own task, `lint:<tool>`, and `fmt:<tool>` where it can fix
+by itself, such as `mise run lint:rumdl`; `lint` and `fmt` run all of them.
+A `lint:<tool>` that needs no network keeps its result: with the same files,
+configs, task and tools, mise replays the log of its last pass.
+`mise run --force lint` runs every task anyway, and `mise run -c lint` goes on
+after a failure. Every lint task that needs no network has the tag `offline`:
+`mise run --tag offline` runs all but `lint:lychee` and `lint:template`, which
+stop after 5 minutes. `mise tasks log <task>` shows the output of the last run
+of a task.
+
+- **Markdown**: rumdl, by the rules in `.rumdl.toml`. A single exception goes
+  in a comment on the line before it: `<!-- rumdl-disable-next-line MD013 -->`.
+- **YAML**: yamlfmt formats and ryl checks, by the rules in `.yamlfmt.yml`
+  and `.ryl.toml`. What ryl finds after `fmt` you fix by hand. A single
+  exception goes in a comment at the end of the line, rules separated by
+  spaces: `# ryl disable-line rule:line-length`.
+- **TOML**: tombi, by the rules in `tombi.toml` and the JSON schema of each
+  file: its `#:schema` line or the SchemaStore catalog. tombi caches the
+  schemas for a day; offline it uses them at any age, and a schema it never
+  fetched fails `lint:tombi`.
+- **Spelling**: typos, on every tracked file and file name, by the rules and
+  the words of this project in `.typos.toml`. A single exception goes in a
+  comment at the end of the line:
+  `# spellchecker:disable-line`, or `<!-- spellchecker:disable-line -->` in
+  Markdown.
+- **Prose**: Vale, on the tracked Markdown and the comments of code and
+  configs, by `.vale.ini`, the rules in `.vale/styles/Base/` and what
+  `vale sync` downloads. Errors block the `pre-push` hook; the rest only shows.
+  Project words go to `.vale/styles/config/vocabularies/Project/accept.txt`;
+  the rest belongs to the template, see [Prose limits](#prose-limits).
+- **Links**: lychee, on the web links of the tracked Markdown, by
+  `lychee.toml`; it needs the network. The `pre-push` hook checks the pushed
+  Markdown; offline, push with `LEFTHOOK_EXCLUDE=lychee`. rumdl checks local
+  links. A 403 or a 429 passes, and `.lycheecache` keeps passes for a day.
+  `.lycheeignore` lists the links that lychee cannot check.
+- **Agent files**: agnix, on `AGENTS.md`, `CLAUDE.md`, skills, hooks and MCP
+  configs, by `.agnix.toml`, with `--strict`: warnings fail like errors. It
+  checks the whole tree on every commit, without the paths in `exclude` of
+  `.agnix.toml`: agnix reads git-ignored files too. `agnix explain AS-012`
+  shows a rule. agnix has no build for Intel macOS, where `lint:agnix` skips.
+- **One source for agents**: `lint:agents` fails on a tracked file of one
+  agent that `.config/agents/forbidden` lists: `CLAUDE.md`, `GEMINI.md`,
+  `.cursorrules`, Copilot instructions and the like, and every skill dir but
+  `.agents/skills`. Each agent ranks such a
+  file against `AGENTS.md` its own way, and Claude Code skips `AGENTS.md` next
+  to a `CLAUDE.md`. `mise doctor project` warns of a local `CLAUDE.local.md`
+  or `AGENTS.override.md`, which hide `AGENTS.md` too.
+- **Skills**: `lint:skills` fails on an own skill without its entry in
+  `[skills]` of `.mise.toml`, on an entry with another path and on `[skills]`
+  in another config.
+- **Shell**: shfmt formats and ShellCheck checks the tracked `*.sh` files, by
+  `.shellcheckrc`.
+- **mise configs**: `lint:mise` runs `mise tasks validate` on the tasks of
+  this project and `mise config explain` on its mise configs. It fails on a
+  cycle, an unknown task, a broken glob, an empty script or a key that mise
+  does not read, warnings included.
+- **Managed files**: `lint:managed` verifies `managed` file hashes offline in
+  `pre-commit` against `.config/mise/managed.mjs`; `lint:template` renders the
+  template pinned in `.copier-answers.yml` with Copier and diffs them.
+  `lint:template` needs access to the template repository and does not run in
+  the `pre-commit` hook.
+
+The lasting rule changes come from the template. `.typos.toml`, `.gitignore`,
+`package.json`, the Project vocabulary and `.lycheeignore` belong to this
+project.
+
+A project changes the files of a tool in `.mise.toml`: a block of the task
+with only `vars` keeps the command. `vars.files` holds the `git ls-files`
+patterns of the tracked files. `vars.sources` is one glob, with braces for
+several, of what the result depends on: a file type missing there reruns
+nothing when it changes.
+
+```toml
+[tasks."lint:rumdl"]
+vars = { files = "'*.md' '*.mdx'", sources = "{**/*.md,**/*.mdx,.rumdl.toml}" }
+```
+
+A lint task of the project that needs no network takes `tags = ["offline"]`;
+one that extends the `cached` template of `kit.toml` has the tag already.
+
+### Prose limits
+
+Vale reads comments as prose. It reads them in the languages it has a grammar
+for, and in YAML, TOML, shell, Dockerfile, Makefile, ignore files, INI, HCL,
+Nix, SQL and the other files of `.vale.ini`. Directives such as
+`# shellcheck disable` are not prose, and trailing comments of a file without
+a grammar go unchecked.
+
+| Text | Limit |
+| --- | --- |
+| Comment line | 80 characters; a line with a link passes |
+| Run of line comments | 4 lines |
+| Block comment or docstring | 15 lines |
+| Comment paragraph | 30 words |
+| Comment sentence | 20 words |
+| Markdown paragraph | 100 words |
+| Markdown sentence | 30 words |
+| List item | 50 words |
+| Table cell | 30 words |
+| Heading | 60 characters |
+| Document | 5000 words |
+
+A `TODO` names its issue: `TODO(#123):`, `TODO(group/project#123):` or
+`TODO(KEY-123):`. `FIXME`, `XXX`, `HACK` and `KLUDGE` fail, as do wordy phrases
+such as `in order to` and filler such as `note that`. Commented-out code and
+banner lines only warn.
+
+Comments at the ends of adjacent lines, aligned in one column, read as one
+comment; a blank line splits them. A file has no exceptions: shorten the
+text or move the details to the docs. The comment limits are the `comment_*`
+answers of Copier: `copier update --data comment_width=100` changes one, for
+the whole project. The first `vale sync` downloads the code grammars of this
+Vale version from its release.
+
+## Template updates
+
+Copier generates this project. Only `copier update` changes
+`.copier-answers.yml`. `.config/mise/managed.mjs` lists the `managed` paths.
+Change managed files in the template repository, not here; `lint:managed` and
+`lint:template` catch local edits.
+
+```bash
+mise x -- copier update --defaults --trust --conflict rej
+```
+
+`--trust` runs migrations. An unaccepted hunk leaves the file valid and writes
+`<file>.rej`; resolve it before committing. The `pre-commit` hook rejects
+tracked or staged `.rej` files and conflict markers.
+
+`AGENTS.md` and this file end with a part of the project, under the comment of
+the `Project` heading. `CODEOWNERS` has the same rule between `# Project` and `# Managed by kit`.
+Project mise settings go to `.mise.toml`, lefthook jobs to `.lefthook.yml`,
+commitlint rules to `.commitlintrc.mjs`, and Vale words to the Project
+vocabulary. `README.md`, `DEVELOPMENT.md`,
+`docs/adr/**` and those project configs are seeds: updates leave them unchanged
+and do not restore them after deletion. Use `copier recopy --overwrite` to
+create a seed again.
+`package.json`, `.typos.toml` and `.gitignore` are migrated: the project owns
+them, and template changes arrive only through migrations.
+
+## Project
+
+<!-- Below is the project's own part: template updates never change it. -->

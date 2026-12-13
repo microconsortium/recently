@@ -1,0 +1,31 @@
+#:schema https://www.schemastore.org/tombi.json
+# Managed by kit: change it there. TOML rules of tombi.
+
+toml-version = "v1.0.0"
+
+[format.rules]
+indent-style = "space"
+indent-width = 2
+key-value-equals-sign-alignment = false
+key-value-equals-sign-space-width = 1
+line-ending = "lf"
+line-width = 120
+string-quote-style = "double"
+trailing-comment-alignment = true
+trailing-comment-space-width = 2
+
+[lint.rules]
+dotted-keys-out-of-order = "error"
+key-empty = "error"
+tables-out-of-order = "error"
+
+[schema]
+enabled = true
+strict = true
+
+# The schema of mise for .mise.toml, not strict: strict mode rejects `source`
+# of a `path:` skill. lint:mise still fails on a key that mise does not read.
+[[schemas]]
+path = "https://mise.jdx.dev/schema/mise.json"
+include = [".mise.toml"]
+strict = false

@@ -3,12 +3,10 @@ name = "recently"
 version = "0.1.2"
 description = "Simple datetime wrapper."
 readme = "README.md"
-authors = [
-    { name = "Kirill Lapushinskiy", email = "kirill@lapushinskiy.ru" }
-]
 requires-python = ">=3.9"
+authors = [{ name = "Kirill Lapushinskiy", email = "kirill@lapushinskiy.ru" }]
 dependencies = [
-    "python-dateutil>=2.9.0.post0",
+  "python-dateutil>=2.9.0.post0",
 ]
 
 [project.scripts]
@@ -17,6 +15,9 @@ recently = "recently:main"
 [build-system]
 requires = ["uv_build>=0.8.13,<0.9.0"]
 build-backend = "uv_build"
+
+[tool.uv]
+trusted-publishing = "always"
 
 [tool.uv.build-backend]
 module-name = "recently"
@@ -27,6 +28,3 @@ name = "testpypi"
 url = "https://test.pypi.org/simple/"
 publish-url = "https://test.pypi.org/legacy/"
 explicit = true
-
-[tool.uv]
-trusted-publishing = "always"

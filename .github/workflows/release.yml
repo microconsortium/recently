@@ -1,7 +1,8 @@
+---
 name: Publish (uv + Trusted Publisher)
-on:
+"on":
   push:
-    tags: ["v*.*.*"]
+    tags: [v*.*.*]
 
 permissions:
   id-token: write

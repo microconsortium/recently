@@ -1,0 +1,20 @@
+{
+  "env": {
+    "MISE_TASK_OUTPUT": "summary"
+  },
+  "permissions": {
+    "deny": ["Read(.env)", "Read(.env.*)", "Read(*.local.toml)"]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/mise-env.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

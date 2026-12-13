@@ -1,0 +1,23 @@
+agnix
+Argo CD
+Bun
+commitlint
+Copier
+GitLab
+Helm
+Kubernetes
+lefthook
+lychee
+mise
+OpenTofu
+oxfmt
+oxlint
+Renovate
+rumdl
+ryl
+shfmt
+tombi
+uv
+Vale
+yamlfmt
+yamllint

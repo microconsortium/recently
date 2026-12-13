@@ -1,0 +1,13 @@
+# Tools and tasks of this project; mise merges them over
+# .config/mise/conf.d/kit.toml.
+# After a change, run `mise lock` and commit mise.lock.
+[tools]
+
+[tasks]
+
+# Agent skills: `mise skills add <URL>` adds one from GitHub. An own skill
+# lives in .agents/skills/<name>; lint:skills checks its entry. Read a skill
+# first: agents act on it.
+[skills]
+# release-notes = { source = "path:.agents/skills/release-notes" }
+# web-design-guidelines = { source = "github:vercel-labs/agent-skills" }

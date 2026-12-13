@@ -1,0 +1,352 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+# Managed by kit: change it there.
+# Base tools, settings and tasks of mise; the project's go to .mise.toml.
+
+# After a change here, run `mise lock` and commit the lock files.
+
+min_version = "2026.12.7"  # older mise refuses this file
+
+# Mask sensitive values in task output and `mise set`.
+redactions = [
+  "*_TOKEN",
+  "*_SECRET",
+  "*_SECRET_*",
+  "*_PASSWORD",
+  "*_PASS",
+  "*_PASSPHRASE",
+  "PGPASSWORD",
+  "*_API_KEY",
+  "*_SECRET_KEY",
+  "*_PRIVATE_KEY",
+  "*_ACCESS_KEY",
+  "*_SIGNING_KEY",
+  "*_ENCRYPTION_KEY",
+  "*_MASTER_KEY",
+  "*_DEPLOY_KEY",
+  "*_AUTH_KEY",
+  "SECRET_KEY_BASE",
+  "*_CREDENTIAL*",
+  "*_DSN",
+  "*_CONNECTION_STRING",
+  "DATABASE_URL",
+  "REDIS_URL",
+  "MONGO_URI",
+  "MONGODB_URI",
+  "AMQP_URL",
+  "RABBITMQ_URL",
+  "SMTP_URL",
+]
+
+# Exact versions; the prefix names the mise backend that installs the tool.
+[tools]
+"aqua:astral-sh/uv" = "0.13.13"         # runs Python tools: Copier, ryl
+"aqua:evilmartians/lefthook" = "2.3.2"  # git hooks of .lefthook.yml
+
+"aqua:rvben/rumdl" = "0.4.0"              # Markdown lint
+"aqua:tombi-toml/tombi" = "1.11.4"        # TOML lint and formatting
+"aqua:oxc-project/oxc/oxlint" = "1.97.0"  # JavaScript and TypeScript lint
+
+"aqua:oxc-project/oxc/oxfmt" = "0.82.0"  # JSON, JS and TS formatting
+"aqua:google/yamlfmt" = "0.21.0"         # YAML formatter
+"aqua:mvdan/sh" = "3.15.0"               # shell script formatter
+"aqua:koalaman/shellcheck" = "0.12.0"    # shell script lint
+
+"aqua:crate-ci/typos" = "1.53.0"      # spelling check
+"aqua:vale-cli/vale" = "3.30.0"       # prose and comment lint
+"aqua:lycheeverse/lychee" = "0.24.2"  # web link check
+
+"core:bun" = "1.4.5"  # JavaScript runtime: runs commitlint
+
+# Agent file lint. No build for Intel macOS: there lint:agnix only says that it
+# skips. From 0.62.1 on, every release must carry GitHub attestations.
+[tools."github:agent-sh/agnix"]
+version = "0.65.1"
+os = ["linux", "macos/arm64"]
+attestations_since = "0.62.1"
+
+# Secret scanner. From 1.2.0 on, every release must carry GitHub attestations.
+[tools."github:betterleaks/betterleaks"]
+version = "1.10.1"
+attestations_since = "1.2.0"
+
+# Renders the template for lint:template. A locked PyPI tool needs a Python of
+# mise: this one is its own and stays out of the shell.
+[tools."pypi:copier"]
+version = "9.19.1"
+python = "3.13.18"
+
+[settings]
+lockfile = true                                                                # versions and checksums go to the lock file
+# Lock platforms: the hooks and tasks are POSIX shell.
+lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64", "macos-x64"]
+# Check downloads against their release attestations, even when locked.
+locked_verify_provenance = true
+# The only backends allowed; others, such as asdf, fail. gitlab is for `glab`
+# of conf.d/gitlab.toml. A project that needs one more sets the whole list.
+enable_backends = ["core", "aqua", "github", "gitlab", "pypi", "packslip"]
+# [skills] of .mise.toml needs it; it turns on all experimental features.
+experimental = true
+
+# Agent skills of `packslip:` tools and [skills]: `mise install` links them
+# into each dir of `dirs`, outside git. Another agent dir: set the whole list
+# in .mise.toml.
+[settings.skills]
+fetch = true      # `mise install` fetches the skills
+auto_sync = true  # the links follow install, use and upgrade
+prune = true      # links of inactive skills go away
+
+# Own skills stay in the first dir; lint:skills checks their entries.
+dirs = [".agents/skills", ".claude/skills"]
+
+[settings.packslip]
+exec = false  # no tool runs at install to print its skill
+
+# Every task keeps its last output: `mise tasks log <task>` shows it.
+[settings.task]
+logs = true
+
+# The tools here come from the locks; only `mise lock` changes them.
+[tool_config]
+locked = true
+
+# After `mise install`.
+[hooks]
+postinstall = [
+  # The packages and Vale styles of [deps] below; not in CI
+  '[ -n "$CI" ] || mise deps',
+  # Git hooks; not in CI, and not outside a git repository
+  '[ -n "$CI" ] || ! git rev-parse --git-dir >/dev/null 2>&1 || lefthook install',
+]
+
+# `mise run` and `mise x` first run each stale provider; `--no-deps` skips.
+#
+# The packages of package.json. Not the built-in bun provider: it waits for
+# bun.lock, which only the first install writes.
+[deps.packages]
+auto = true
+sources = ["package.json", "bun.lock"]
+outputs = ["node_modules"]
+run = "bun install"
+
+# The Vale packages and grammars of .vale.ini. A failed sync stops nothing:
+# the next command tries again. Parallel hook jobs pass --no-deps.
+[deps.vale]
+auto = true
+sources = [".vale.ini", ".config/mise/conf.d/kit.toml"]
+outputs = [".vale/styles/.synced"]
+run = '''
+if vale --no-global sync > /dev/null; then
+  touch .vale/styles/.synced
+else
+  rm -f .vale/styles/.synced
+  echo "vale sync failed: the next mise command tries again" >&2
+fi
+'''
+
+# `mise doctor project` checks the setup here and prints what to run for a check
+# that fails. Nothing else runs the checks.
+[doctor.checks.tools]
+description = "The tools of the mise configs are installed"
+run = 'test -z "$(mise ls --current --missing --no-header)"'
+hint = "run: mise install"
+
+[doctor.checks.packages]
+description = "The packages of package.json are installed and up to date"
+run = "mise deps --explain packages > /dev/null"
+hint = "run: mise deps packages"
+
+[doctor.checks.vale]
+description = "Vale has the packages and grammars of .vale.ini"
+run = "mise deps --explain vale > /dev/null"
+hint = "run: mise deps --force vale"
+
+[doctor.checks.hooks]
+description = "The git hooks of lefthook are installed"
+run = "lefthook check-install"
+hint = "run: mise x -- lefthook install"
+
+# Local files that hide AGENTS.md: Claude Code skips it next to CLAUDE.local.md,
+# and Codex reads AGENTS.override.md instead.
+[doctor.checks.agents]
+description = "No local file hides AGENTS.md from an agent"
+run = 'test -z "$(git ls-files --others --ignored -x CLAUDE.local.md -x AGENTS.override.md)"'
+hint = "move your rules to AGENTS.md and remove CLAUDE.local.md or AGENTS.override.md"
+
+# Runs `vars.cmd` on the tracked files that `vars.files` picks. A project
+# sets other files in .mise.toml and keeps the command.
+[task_templates.tracked]
+run = "git ls-files -z -- {{ vars.files }} | xargs -0 -r {{ vars.cmd }}"
+
+# An offline lint task: with unchanged sources, mise replays its last pass.
+# `vars.sources` is one glob of the files the tool reads.
+[task_templates.cached]
+tags = ["offline"]
+run = "git ls-files -z -- {{ vars.files }} | xargs -0 -r {{ vars.cmd }}"
+sources = ["{{ vars.sources }}", "!@gitignore", "!**/node_modules/**", "!.claude/worktrees/**"]
+outputs = []
+cache = { enabled = true }
+
+# Linters see tracked files only, so untracked notes never fail a run.
+[tasks.lint]
+description = "Lint Markdown, YAML, spelling, prose, agent files and links"
+depends = ["lint:*"]                                                         # every lint:<tool> task, a new one included
+
+[tasks.fmt]
+description = "Fix what the tools can fix in Markdown, YAML and spelling"
+depends = ["fmt:*"]                                                        # every fmt:<tool> task, a new one included
+
+# Each command fails on what it finds, by its `!`. Only the first and the last
+# conflict marker: a line of = is also a Markdown heading.
+[tasks."lint:rej"]
+description = "Lint rejected hunks and conflict markers with git"
+tags = ["offline"]
+# A POSIX shell: cmd, the Windows default, cannot run the quotes.
+shell = "sh -o errexit -c"
+run = [
+  "! git ls-files --cached -- '*.rej' | grep .",
+  "! git grep -n -E '^(<<<<<<< |>>>>>>> )' -- .",
+  "! git grep --cached -n -E '^(<<<<<<< |>>>>>>> )' -- .",
+]
+
+[tasks."lint:rumdl"]
+description = "Lint Markdown with rumdl"
+extends = "cached"
+vars = { files = "'*.md'", cmd = "rumdl check --deny-config-warnings --no-cache --fail-on any --output-format full", sources = "{**/*.md,.rumdl.toml}" }
+
+[tasks."fmt:rumdl"]
+description = "Fix Markdown with rumdl"
+extends = "tracked"
+vars = { files = "'*.md'", cmd = "rumdl fmt --deny-config-warnings --preflight --no-cache" }
+
+[tasks."lint:yamlfmt"]
+description = "Lint the YAML layout with yamlfmt"
+extends = "cached"
+vars = { files = "'*.yml' '*.yaml'", cmd = "yamlfmt -lint", sources = "**/*.{yml,yaml}" }
+
+# After yamlfmt: ryl then reports only what a formatter cannot fix.
+# ryl is not a mise tool: uvx pins it.
+[tasks."lint:ryl"]
+description = "Lint YAML with ryl"
+extends = "cached"
+depends = ["lint:yamlfmt"]
+vars = { files = "'*.yml' '*.yaml'", cmd = "uvx ryl@0.30.0 check --strict", sources = "**/*.{yml,yaml}" }
+
+[tasks."fmt:yamlfmt"]
+description = "Fix the YAML layout with yamlfmt"
+extends = "tracked"
+vars = { files = "'*.yml' '*.yaml'", cmd = "yamlfmt" }
+
+# Not the dependency locks: mise writes them.
+#
+# tombi fetches a schema that is missing or a day old. Offline it uses the
+# cache, and a schema it never fetched fails: --offline would pass it.
+[tasks."lint:tombi"]
+description = "Lint TOML with tombi"
+extends = "cached"
+vars = { files = "'*.toml' ':!:.mise/locks/' ':!:.config/mise/locks/'", sources = "**/*.toml" }
+run = [
+  "git ls-files -z -- {{ vars.files }} | xargs -0 -r tombi format --check",
+  "git ls-files -z -- {{ vars.files }} | xargs -0 -r tombi lint --error-on-warnings",
+]
+
+[tasks."fmt:tombi"]
+description = "Fix TOML with tombi"
+extends = "tracked"
+vars = { files = "'*.toml' ':!:.mise/locks/' ':!:.config/mise/locks/'", cmd = "tombi format" }
+
+[tasks."lint:oxlint"]
+description = "Lint commitlint config with oxlint"
+extends = "cached"
+vars.files = "'.commitlintrc.mjs'"
+vars.cmd = "oxlint --deny-warnings --report-unused-disable-directives"
+vars.sources = "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc}"
+
+[tasks."lint:oxfmt"]
+description = "Lint JSON and commitlint config formatting with oxfmt"
+extends = "cached"
+vars.files = "'*.json' '.commitlintrc.mjs'"
+vars.cmd = "oxfmt --check"
+vars.sources = "**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,json,jsonc}"
+
+[tasks."fmt:oxfmt"]
+description = "Fix JSON and commitlint config formatting with oxfmt"
+extends = "tracked"
+vars = { files = "'*.json' '.commitlintrc.mjs'", cmd = "oxfmt --write" }
+
+[tasks."lint:shfmt"]
+description = "Lint shell scripts with shfmt"
+extends = "cached"
+vars = { files = "'*.sh'", cmd = "shfmt -d -s -i 2 -ci -sr", sources = "**/*.sh" }
+
+# After shfmt: shellcheck then reports only what a formatter cannot fix.
+[tasks."lint:shellcheck"]
+description = "Lint shell scripts with ShellCheck"
+extends = "cached"
+depends = ["lint:shfmt"]
+vars = { files = "'*.sh'", cmd = "shellcheck", sources = "{**/*.sh,.shellcheckrc}" }
+
+[tasks."fmt:shfmt"]
+description = "Fix shell scripts with shfmt"
+extends = "tracked"
+vars = { files = "'*.sh'", cmd = "shfmt -w -s -i 2 -ci -sr" }
+
+# typos reads the file list from stdin: every tracked file, its name included.
+[tasks."lint:typos"]
+description = "Lint spelling with typos"
+extends = "cached"
+vars = { sources = "**" }
+run = "git ls-files | typos --force-exclude --file-list -"
+
+# A file name with a typo stays for a human: a rename would bypass git.
+[tasks."fmt:typos"]
+description = "Fix spelling with typos where the fix is certain"
+run = "git ls-files | typos --force-exclude --write-changes --no-check-filenames --file-list -"
+
+# Vale gets the tracked files, and .vale.ini picks among them; a walk would
+# read ignored files too. Then the test cases of the Base rules.
+[tasks."lint:vale"]
+description = "Lint prose and comments with Vale"
+extends = "cached"
+vars = { sources = "**" }
+run = [
+  "git ls-files -z | xargs -0 vale --no-global",
+  "vale --no-global test --coverage .vale/styles/Base",
+]
+
+# agnix walks the whole tree: its rules span files. The Intel check is here,
+# not in skip_if, which `mise run --force` ignores.
+[tasks."lint:agnix"]
+description = "Lint the agent files with agnix"
+extends = "cached"
+vars = { sources = "**" }
+run = '''
+if [ "$(uname -sm)" = "Darwin x86_64" ]; then
+  echo "lint:agnix: agnix has no build for Intel macOS, skipped" >&2
+else
+  agnix --strict .
+fi
+'''
+
+# Needs the network; a server that hangs stops it after 5 minutes. Local links
+# and anchors are rumdl's.
+[tasks."lint:lychee"]
+description = "Lint the web links of the Markdown with lychee"
+extends = "tracked"
+vars = { files = "'*.md' '*.mdx'", cmd = "lychee" }
+timeout = "5m"
+
+# The agent files that .config/agents/forbidden lists fail when tracked.
+[tasks."lint:agents"]
+description = "Lint agent files: rules only in AGENTS.md, skills in .agents/skills"
+tags = ["offline"]
+run = "! git ls-files --cached --ignored --exclude-from=.config/agents/forbidden | grep ."
+
+# Scans git history, staged edits and tracked diff without touching .env.
+[tasks."lint:betterleaks"]
+description = "Lint git history and tracked changes for secrets with betterleaks"
+tags = ["offline"]
+run = [
+  "betterleaks git --no-banner --redact --confidence low --max-archive-depth 8 --max-decode-depth 5 --config .betterleaks.toml .",
+  "betterleaks git --staged --no-banner --redact --confidence low --max-archive-depth 8 --max-decode-depth 5 --config .betterleaks.toml .",
+  "betterleaks git --pre-commit --no-banner --redact --confidence low --max-archive-depth 8 --max-decode-depth 5 --config .betterleaks.toml .",
+]

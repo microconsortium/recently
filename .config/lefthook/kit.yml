@@ -1,0 +1,130 @@
+---
+# Managed by kit: change it there. Base git hooks of lefthook.
+# Project jobs go to .lefthook.yml, local overrides to .lefthook-local.yml.
+min_version: 2.3.2
+# A hook fails instead of passing silently when lefthook is missing.
+assert_lefthook_installed: true
+
+# A job with a glob runs when the commit touches a matching file. Lint jobs
+# check all tracked files: a renamed heading breaks anchors elsewhere.
+
+# The jobs run at once, so --no-deps keeps them from running [deps] in
+# parallel. The commit-msg jobs run one at a time and install what is stale.
+pre-commit:
+  parallel: true
+  jobs:
+    # An unfinished update cannot be committed: rejected hunks and conflict
+    # markers in tracked or staged files fail this job.
+    - name: rej
+      run: mise run --no-deps lint:rej
+    # Offline hash check: managed files must match .config/mise/managed.mjs.
+    - name: managed
+      run: mise run --no-deps lint:managed
+    # Agent rules only in AGENTS.md, skills only in .agents/skills; works offline.
+    - name: agents
+      run: mise run --no-deps lint:agents
+    # Each own skill has its entry in [skills] of .mise.toml; works offline.
+    - name: skills
+      run: mise run --no-deps lint:skills
+    # The mise locks cover every tool and platform of both configs; works offline.
+    - name: mise-lock
+      glob: [.mise.toml, mise.lock, .config/mise/conf.d/*.toml, .config/mise/mise.lock]
+      run: mise lock --check --quiet
+    # The tasks and config keys of mise.
+    - name: mise
+      glob: [.mise.toml, mise.toml, .config/mise/conf.d/*.toml]
+      run: mise run --no-deps lint:mise
+    # The rules of .rumdl.toml.
+    - name: rumdl
+      glob: ["*.md", "*.rumdl.toml"]
+      run: mise run --no-deps lint:rumdl
+    # The rules of .yamlfmt.yml and .ryl.toml: lint:ryl runs
+    # lint:yamlfmt first.
+    - name: ryl
+      glob: ["*.yml", "*.yaml", .ryl.toml]
+      run: mise run --no-deps lint:ryl
+    # The rules of tombi.toml.
+    - name: tombi
+      glob: ["*.toml", tombi.toml]
+      run: mise run --no-deps lint:tombi
+    # The rules of .oxlintrc.json.
+    - name: oxlint
+      glob: [.commitlintrc.mjs, .oxlintrc.json]
+      run: mise run --no-deps lint:oxlint
+    # The rules of .oxfmtrc.json.
+    - name: oxfmt
+      glob: ["*.json", .commitlintrc.mjs, .oxfmtrc.json]
+      run: mise run --no-deps lint:oxfmt
+    # The rules of .shellcheckrc and shfmt: lint:shellcheck runs lint:shfmt first.
+    - name: shellcheck
+      glob: ["*.sh", .shellcheckrc]
+      run: mise run --no-deps lint:shellcheck
+    # The rules of adrs.toml when ADRs are enabled.
+    - name: adrs
+      glob: [docs/adr/*.md, adrs.toml]
+      run: mise run --no-deps lint:adrs
+      skip:
+        - run: test ! -f adrs.toml
+    # The rules of .agnix.toml on every commit: they span files, and agnix
+    # takes a fraction of a second.
+    - name: agnix
+      run: mise run --no-deps lint:agnix
+    # Secret scanning of staged edits before they enter git history.
+    - name: betterleaks
+      run: >-
+        mise x --no-deps -- betterleaks git --staged --no-banner --redact
+        --confidence low --max-archive-depth 8 --max-decode-depth 5
+        --config .betterleaks.toml .
+    # Spelling of the staged files: fix and stage, then fail on what is left.
+    # Two jobs: lefthook stages fixes only after a job that passes.
+    - name: typos
+      group:
+        piped: true
+        jobs:
+          - name: typos-fix
+            run: >-
+              mise x --no-deps -- typos --force-exclude
+              --write-changes --no-check-filenames {staged_files} > /dev/null || true
+            stage_fixed: true
+          - name: typos
+            run: mise x --no-deps -- typos --force-exclude {staged_files}
+
+# The commit message; not while git merges or rebases.
+commit-msg:
+  skip:
+    - merge
+    - rebase
+  jobs:
+    # Spelling, without the comments and, after `commit -v`, the diff below the
+    # scissors line.
+    - name: typos
+      run: >-
+        sed '/^# -\{24\} >8 -\{24\}$/,$d' {1} | git stripspace --strip-comments
+        | mise x -- typos -
+    # The rules of .commitlintrc.mjs.
+    - name: commitlint
+      run: mise x -- bun --bun node_modules/.bin/commitlint --edit {1}
+    # The prose rules of .vale.ini. Messages that git writes itself pass:
+    # merges, reverts, autosquash. Skipped until `vale sync` has run.
+    - name: vale
+      run: >-
+        head -n 1 {1} | grep -qE '^(Merge|Revert|Reapply|fixup!|squash!|amend!) '
+        || mise x -- vale --no-global --path=COMMIT_EDITMSG < {1}
+      skip:
+        - run: test ! -d .vale/styles/.vale-config
+
+# The files of the pushed commits.
+pre-push:
+  jobs:
+    # Vale errors in Markdown and comments; `mise run lint:vale` shows the
+    # rest. Symlinks stay out: Vale would read their targets. Skipped until
+    # `vale sync` has run.
+    - name: vale
+      file_types: [not symlink]
+      run: mise x -- vale --no-global --minAlertLevel=error {push_files}
+      skip:
+        - run: test ! -d .vale/styles/.vale-config
+    # Web links: a push has the network. Offline, set LEFTHOOK_EXCLUDE=lychee.
+    - name: lychee
+      glob: ["*.md", "*.mdx"]
+      run: mise x -- lychee {push_files}

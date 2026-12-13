@@ -1,1 +1,20 @@
-# while
+# Recently
+
+Simple datetime wrapper.
+
+Generated from
+[kit](https://gitlab.com/microconsortium/kit).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the change request and commit rules.
+
+## Template updates
+
+`.config/mise/managed.mjs` lists the `managed` files and their hashes.
+`mise run lint:managed` checks them offline, and `mise run lint:template` diffs
+them against the template version in `.copier-answers.yml`.
+
+`README.md`, `DEVELOPMENT.md`, `docs/adr/**`, the mise project config and the
+Project Vale vocabulary are seeds: an update neither changes them nor restores
+them after deletion. Deleting a seed is an opt-out;
+`copier recopy --overwrite` creates it again. `package.json`, `.typos.toml` and
+`.gitignore` are migrated: the project owns them and template changes arrive
+through migrations.

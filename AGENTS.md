@@ -1,0 +1,87 @@
+# Agent instructions
+
+## Setup and checks
+
+`mise` pins the base tools in `.config/mise/conf.d/kit.toml`; a project
+configures its own in `.mise.toml`. First-time setup is `mise install`: it
+installs the tools, the packages of `package.json` and the git hooks;
+`mise doctor project` checks them and names the command for what is amiss. In
+a new repository and after a change to either config, run `mise lock` and
+commit `.config/mise/mise.lock` and `.config/mise/locks/`, and `mise.lock` and
+`.mise/locks/` if they exist.
+
+The `pre-commit` hook checks the locks, the mise configs and rejected update
+hunks, lints the agent files with agnix and fixes the typos of a commit. The `commit-msg` hook
+checks every commit message with typos, commitlint and Vale. The `pre-push`
+hook checks the Markdown and the comments of the pushed files with Vale and
+their web links with lychee.
+
+Valid words of the project go to
+`.vale/styles/config/vocabularies/Project/accept.txt`; Base belongs to the
+template. Valid words that typos flags go to `.typos.toml`, links that lychee
+cannot check to `.lycheeignore`. `mise run fmt` fixes what the tools can fix
+by themselves.
+
+Run `mise run -c lint` before you hand over a change: `-c` runs every task
+after a failure too. It needs the network for the links; offline,
+`mise run -c --tag offline` leaves out them and the template diff. A lint task
+whose files did not change replays its last pass; `--force` runs it anyway.
+Under `MISE_TASK_OUTPUT=summary`, which the project configs of Claude Code and
+Codex set, a task that passes prints one line: `mise tasks log <task>` shows
+its output.
+
+Vale limits the size of comments: 80 characters a line,
+4 lines a line comment, 15 lines a block comment or docstring,
+30 words a paragraph and 20 a sentence. Markdown has its
+limits in `CONTRIBUTING.md`. A file has no exceptions: shorten the text or move
+the details to the docs. A `TODO` names its issue, as in `TODO(#123):`.
+
+In a new git worktree, run `mise trust && mise install` first. A worktree in
+`.claude/worktrees/` loads only its own mise config: `.miserc.toml` stops the
+search there. If your shell has no `mise hook-env`, run tools via `mise run`
+or `mise x --`; the project also configures `mise mcp` for AI assistants.
+
+Git holds only the agent files of open standards: `AGENTS.md` and the skills
+in `.agents/skills`; `lint:agents` fails on `CLAUDE.md`, `GEMINI.md` and the
+other files of one agent. Each skill that no `packslip:` tool brings has its
+entry in `[skills]` of `.mise.toml`, and `lint:skills` fails on an own skill
+without one. An own skill lives in `.agents/skills/<name>`, with
+`source = "path:.agents/skills/<name>"`; `mise skills add <URL>` adds one from
+GitHub. mise links the skills into `.agents/skills` and `.claude/skills`, which
+Claude Code reads. Git ignores these links; in a linked worktree it may show
+them as untracked: never commit them.
+
+## Secrets
+
+Read `.env.example` for variable names instead of `.env`, `.env.*`, or
+`*.local.toml`. Keep secret values out of `[env]` when an AI agent should not
+see them. Declare `[secrets.fnox]` and grant keys per task with
+`secrets = [...]` so `mise` masks them in task output.
+
+## Rules
+
+Change requests, commit messages and the lint rules: `CONTRIBUTING.md`. How
+to run and operate the project: `DEVELOPMENT.md`.
+
+## Template files
+
+Copier generates the project from the template in `_src_path` of
+`.copier-answers.yml`. `.config/mise/managed.mjs` lists the `managed` files:
+`pre-commit` verifies their hashes offline via `mise run lint:managed` and
+`mise run lint:template` diffs them against the template repository.
+
+Do NOT edit `managed` files or `.copier-answers.yml` locally: change `managed`
+files in the template repository and update with
+`mise x -- copier update --defaults --trust --conflict rej`.
+
+## GitHub
+
+The repository lives on GitHub. Work with its pull requests, issues and
+workflow runs through `gh` of mise, as in `mise x -- gh pr create`. Write the
+title and the description of a pull request by the comment of
+`.github/pull_request_template.md`, which GitHub puts into every new one.
+`gh auth login` signs in: never put a token into a file or a command.
+
+## Project
+
+<!-- Below is the project's own part: template updates never change it. -->

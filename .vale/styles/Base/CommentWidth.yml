@@ -1,0 +1,29 @@
+---
+# Managed by kit: change it there.
+# The limit is the answer comment_width of Copier.
+extends: existence
+message: "Comment line over 80 characters: wrap it."
+level: error
+scope: raw
+nonword: true
+raw:
+  - (?m)^[ \t]*(?:#|//|;|--|\*)(?![^\n]*://)[^\n]{80,}$
+tests:
+  - name: a long line fires
+    format: py
+    input: |
+      # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      x = 1
+    contains: Base.CommentWidth
+  - name: a line at the limit is clean
+    format: py
+    input: |
+      # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      x = 1
+    absent: Base.CommentWidth
+  - name: a line of one link is clean
+    format: py
+    input: |
+      # https://example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      x = 1
+    absent: Base.CommentWidth
