@@ -3,3 +3,10 @@
 # .config/lefthook/kit.yml. Local overrides go to .lefthook-local.yml.
 extends:
   - .config/lefthook/kit.yml
+
+pre-commit:
+  jobs:
+    # All ty rules are errors; lint:ty checks every tracked Python file.
+    - name: ty
+      glob: ["*.py", "*.pyi", pyproject.toml, uv.lock, .mise.toml]
+      run: mise run --no-deps lint:ty

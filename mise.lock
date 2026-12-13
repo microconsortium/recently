@@ -2,6 +2,35 @@
 
 lockfile_version = 5
 
+[[tools."aqua:astral-sh/ty"]]
+version = "1.4.0"
+backend = "aqua:astral-sh/ty"
+specifiers = ["1.4.0"]
+
+[tools."aqua:astral-sh/ty"."platforms.linux-arm64"]
+checksum = "sha256:b2185a4dff24defd8e21841d9767ccf6692649afcaaa5cc363c363cf7912de17"
+url = "https://github.com/astral-sh/ty/releases/download/1.4.0/ty-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ty/releases/assets/862406586"
+provenance = "github-attestations"
+
+[tools."aqua:astral-sh/ty"."platforms.linux-x64"]
+checksum = "sha256:73f8cb4e670ea6467568dc3d2314b8180794b32fe8cfa61e983465df8598dc15"
+url = "https://github.com/astral-sh/ty/releases/download/1.4.0/ty-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ty/releases/assets/862406911"
+provenance = "github-attestations"
+
+[tools."aqua:astral-sh/ty"."platforms.macos-arm64"]
+checksum = "sha256:da95ca55f223889a881a1626369d627649fb89295bef5e9116ee866011f7e316"
+url = "https://github.com/astral-sh/ty/releases/download/1.4.0/ty-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ty/releases/assets/862406536"
+provenance = "github-attestations"
+
+[tools."aqua:astral-sh/ty"."platforms.macos-x64"]
+checksum = "sha256:39d5c84b3e09f443fa3af7b2a5440d53169c40e13252fdbfd8fe8920031aad6b"
+url = "https://github.com/astral-sh/ty/releases/download/1.4.0/ty-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/ty/releases/assets/862406868"
+provenance = "github-attestations"
+
 [[tools."aqua:astral-sh/uv"]]
 version = "0.13.15"
 backend = "aqua:astral-sh/uv"

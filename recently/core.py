@@ -28,7 +28,7 @@ __all__ = (
 )
 
 
-def to_datetime(__date: date, /, tz: tzinfo = UTC) -> datetime:
+def to_datetime(__date: date, /, tz: tzinfo | None = UTC) -> datetime:
     """Convert a date to a datetime in the requested timezone.
 
     Returns:
@@ -244,8 +244,9 @@ def first(__for: date, /, *, period: Literal["MONTH", "YEAR"]) -> date: ...
 
 def first(
     __for: datetime | date,
-    period: Literal["MONTH", "YEAR"],
     /,
+    *,
+    period: Literal["MONTH", "YEAR"],
 ) -> datetime | date:
     """Return the first moment of the month or year containing the input.
 
@@ -253,16 +254,17 @@ def first(
         The first date or datetime in the period.
 
     """
+    tz = __for.tzinfo if isinstance(__for, datetime) else None
     if period == "MONTH":
         result = SAFE_AWARE_DATETIME_MIN.replace(
             __for.year,
             __for.month,
-            tzinfo=__for.tzinfo,
+            tzinfo=tz,
         )
     elif period == "YEAR":
         result = SAFE_AWARE_DATETIME_MIN.replace(
             __for.year,
-            tzinfo=__for.tzinfo,
+            tzinfo=tz,
         )
     else:
         msg = f"Period {period!r} is not supported!"
@@ -289,8 +291,9 @@ def last(__for: date, /, *, period: Literal["MONTH", "YEAR"]) -> date: ...
 
 def last(
     __for: datetime | date,
-    period: Literal["MONTH", "YEAR"],
     /,
+    *,
+    period: Literal["MONTH", "YEAR"],
 ) -> datetime | date:
     """Return the last moment of the month or year containing the input.
 
@@ -298,18 +301,19 @@ def last(
         The last date or datetime in the period.
 
     """
+    tz = __for.tzinfo if isinstance(__for, datetime) else None
     if period == "MONTH":
         _, number_of_days = calendar.monthrange(__for.year, __for.month)
         result = SAFE_AWARE_DATETIME_MAX.replace(
             __for.year,
             __for.month,
             number_of_days,
-            tzinfo=__for.tzinfo,
+            tzinfo=tz,
         )
     elif period == "YEAR":
         result = SAFE_AWARE_DATETIME_MAX.replace(
             __for.year,
-            tzinfo=__for.tzinfo,
+            tzinfo=tz,
         )
     else:
         msg = f"Period {period!r} is not supported!"

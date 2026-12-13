@@ -2,6 +2,7 @@
 # .config/mise/conf.d/kit.toml.
 # After a change, run `mise lock` and commit mise.lock.
 [tools]
+"aqua:astral-sh/ty" = "1.4.0"
 "aqua:astral-sh/uv" = "0.13.15"
 
 [tasks]
@@ -18,6 +19,11 @@ run = [
   "uvx ruff@0.17.7 format --check .",
   "uvx ruff@0.17.7 check .",
 ]
+
+[tasks."lint:ty"]
+description = "Type-check Python with ty"
+extends = "cached"
+vars = { files = "'*.py' '*.pyi'", cmd = "ty check --no-progress", sources = "{**/*.py,**/*.pyi,pyproject.toml,uv.lock}" }
 
 [tasks."uv:audit"]
 description = "Audit project dependencies with uv"
