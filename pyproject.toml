@@ -3,7 +3,7 @@ name = "recently"
 version = "0.1.2"
 description = "Simple datetime wrapper."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 authors = [{ name = "Kirill Lapushinskiy", email = "kirill@lapushinskiy.ru" }]
 dependencies = [
   "python-dateutil>=2.9.0.post0",
@@ -13,8 +13,32 @@ dependencies = [
 recently = "recently:main"
 
 [build-system]
-requires = ["uv_build>=0.8.13,<0.9.0"]
+requires = ["uv_build>=0.13.15"]
 build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 80
+indent-width = 4
+target-version = "py311"
+show-fixes = true
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = []
+fixable = ["ALL"]
+unfixable = []
+preview = true
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+skip-magic-trailing-comma = false
+docstring-code-format = true
+preview = true
 
 [tool.uv]
 trusted-publishing = "always"
